@@ -218,7 +218,7 @@ $('start').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 function shoot() {
-  if (!state.running) return;
+  if (!state.running || state.reloading) return;
   if (state.ammo < 1) {
     message('Empty magazine. Reloading...');
     if (state.reserve > 0) setTimeout(() => { state.ammo = 8; state.reserve = Math.max(0, state.reserve - 8); updateHud(); }, 800);
@@ -241,7 +241,10 @@ function shoot() {
   } else message('Missed. Aim the centre of the screen at an animal.');
   updateHud();
 }
-$('fire').addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation(); shoot(); });
+let fireTimer=null;
+$('fire').addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation(); shoot(); if(fireTimer===null)fireTimer=setInterval(shoot,190); });
+function stopFiring(){if(fireTimer!==null){clearInterval(fireTimer);fireTimer=null;}}
+['pointerup','pointercancel','pointerleave'].forEach(type=>$('fire').addEventListener(type,stopFiring));
 function bindHold(id,down,up=()=>{}){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();down();});['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,e=>{e.preventDefault();up();}));}
 bindHold('aim',()=>{state.aiming=true;},()=>{state.aiming=false;});
 $('reload').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state.reloading||state.ammo===8||state.reserve===0)return;state.reloading=true;message('Reloading...');setTimeout(()=>{const need=8-state.ammo,take=Math.min(need,state.reserve);state.ammo+=take;state.reserve-=take;state.reloading=false;updateHud();message('Magazine ready.');},950);});
@@ -354,6 +357,7 @@ function animate(now) {
     }
     updateWorldStreaming(player.position.x,player.position.z);
     if(state.jumping){player.position.y+=state.jumpV*dt;state.jumpV-=10*dt;if(player.position.y<=0){player.position.y=0;state.jumping=false;}}
+    player.scale.y=THREE.MathUtils.damp(player.scale.y,state.prone?.52:(state.crouched?.78:1),10,dt);
     const stanceY=state.prone?1.2:(state.crouched?3.5:5.2), cameraBack=state.aiming?5.2:8.2;
     const targetFov=state.aiming?48:62;camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,10,dt);camera.updateProjectionMatrix();
     camera.position.set(player.position.x + Math.sin(state.yaw) * cameraBack, player.position.y + stanceY, player.position.z + Math.cos(state.yaw) * cameraBack);
