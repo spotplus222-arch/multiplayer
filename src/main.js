@@ -157,14 +157,18 @@ function animate(now) {
       if (!animal.alive) continue;
       const away = animal.mesh.position.clone().sub(player.position); away.y = 0;
       const distance = away.length();
-      if (distance < 9 && distance > .01) {
+      // Startle at a more visible distance, then keep fleeing until the animal has opened space.
+      if (distance < 14 && distance > .01) {
         animal.direction = Math.atan2(away.x, away.z);
-        animal.fleeing = 2.5;
+        animal.fleeing = 3.5;
       }
       if (animal.fleeing > 0) {
-        animal.fleeing -= dt; animal.speed = THREE.MathUtils.lerp(animal.speed, 3.2, .06);
+        animal.fleeing = Math.max(0, animal.fleeing - dt);
+        animal.speed = THREE.MathUtils.lerp(animal.speed, 5.2, Math.min(1, dt * 3.5));
+        // Keep the escape heading pointed away from the hunter while it is nearby.
+        if (distance < 18 && distance > .01) animal.direction = Math.atan2(away.x, away.z);
       } else {
-        animal.speed = THREE.MathUtils.lerp(animal.speed, 1.0, .02);
+        animal.speed = THREE.MathUtils.lerp(animal.speed, 1.0, Math.min(1, dt * 1.5));
         animal.direction += (Math.random() - .5) * .65 * dt;
       }
       animal.mesh.position.x += Math.sin(animal.direction) * animal.speed * dt;
