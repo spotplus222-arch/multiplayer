@@ -24,6 +24,11 @@ scene.add(sun);
 /* Build 006: deterministic 32m world chunks with instanced scenery. */
 const WORLD={size:32,load:2,unload:3,boundary:112}, chunks=new Map();
 const chunkRoot=new THREE.Group(); scene.add(chunkRoot);
+const chunkQueue=[]; const queuedChunks=new Set(); let streamCX=9999,streamCZ=9999,lastStreamX=0,lastStreamZ=0,streamDX=0,streamDZ=0;
+const groundPixels=new Uint8Array(128*128*4);
+for(let i=0;i<128*128;i++){const n=Math.random()*22;groundPixels[i*4]=72+n;groundPixels[i*4+1]=91+n;groundPixels[i*4+2]=57+n*.45;groundPixels[i*4+3]=255;}
+const groundTexture=new THREE.DataTexture(groundPixels,128,128,THREE.RGBAFormat);groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(2,2);groundTexture.needsUpdate=true;
+const groundMat=new THREE.MeshStandardMaterial({map:groundTexture,color:0xffffff,roughness:1});
 const trunkMat=new THREE.MeshStandardMaterial({color:0x493c2c,roughness:1});
 const leafMat=new THREE.MeshStandardMaterial({color:0x40583b,roughness:1});
 const bushMat=new THREE.MeshStandardMaterial({color:0x3b5032,roughness:1});
@@ -35,13 +40,13 @@ const rand=(x,z,n)=>{let v=Math.imul(x+n*31,374761393)^Math.imul(z-n*17,66826526
 function makeChunk(cx,cz){
  const key=cx+","+cz;if(chunks.has(key))return;
  const g=new THREE.Group();g.position.set(cx*WORLD.size,0,cz*WORLD.size);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(32,32),new THREE.MeshStandardMaterial({color:0x536347,roughness:1}));
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(32,32),groundMat);
  floor.rotation.x=-Math.PI/2;floor.position.y=-.025;floor.receiveShadow=true;g.add(floor);
  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.28,3,7),trunkMat,20);
  const crown=new THREE.InstancedMesh(new THREE.ConeGeometry(1.5,5.2,8),leafMat,20);
  const bush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.34,0),bushMat,42);
  const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.38,0),rockMat,9);
- const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.055,.62,4),grassMat,70);
+ const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.055,.62,4),grassMat,260);
  const logs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.12,.17,1.8,7),logMat,2);
  const d=new THREE.Object3D();let nt=0,nb=0,nr=0,ng=0,nl=0;
  for(let i=0;i<20;i++){
@@ -58,7 +63,7 @@ function makeChunk(cx,cz){
   d.position.set(x,.3,z);d.scale.set(.7+rand(i,cx,7),.7+rand(cz,i,8),.7+rand(i,cz,9));d.rotation.set(0,rand(i,cx,10)*6.28,0);d.updateMatrix();bush.setMatrixAt(nb++,d.matrix);
  }
  for(let i=0;i<9;i++){d.position.set(rand(i+cx*31,cz,11)*30-15,.16,rand(i+cz*37,cx,12)*30-15);d.scale.set(.7+rand(i,cz,13),.45,.7+rand(cx,i,14));d.rotation.set(0,rand(i,cx,15)*6.28,0);d.updateMatrix();rock.setMatrixAt(nr++,d.matrix);}
- for(let i=0;i<70;i++){d.position.set(rand(i+cx*17,cz,16)*31-15.5,.25,rand(i+cz*19,cx,17)*31-15.5);d.rotation.set(0,rand(i,cx,18)*6.28,(rand(i,cz,19)-.5)*.3);d.scale.setScalar(.6+rand(i,cz,20)*.8);d.updateMatrix();grass.setMatrixAt(ng++,d.matrix);}
+ for(let i=0;i<260;i++){d.position.set(rand(i+cx*17,cz,16)*31-15.5,.25,rand(i+cz*19,cx,17)*31-15.5);d.rotation.set(0,rand(i,cx,18)*6.28,(rand(i,cz,19)-.5)*.3);d.scale.setScalar(.6+rand(i,cz,20)*.8);d.updateMatrix();grass.setMatrixAt(ng++,d.matrix);}
  for(let i=0;i<2;i++){d.position.set(rand(i+cx*13,cz,21)*30-15,.18,rand(i+cz*11,cx,22)*30-15);d.rotation.set(0,rand(i,cx,23)*6.28,Math.PI/2);d.updateMatrix();logs.setMatrixAt(nl++,d.matrix);}
  for(const [m,n] of [[trunk,nt],[crown,nt],[bush,nb],[rock,nr],[grass,ng],[logs,nl]]){m.count=n;m.instanceMatrix.needsUpdate=true;m.castShadow=false;m.receiveShadow=false;g.add(m);}
  // Local segment of a gently winding dirt road.
@@ -70,7 +75,21 @@ function makeChunk(cx,cz){
 }
 function updateWorldStreaming(x,z){
  const cx=Math.floor(x/32),cz=Math.floor(z/32);
- for(let dz=-WORLD.load;dz<=WORLD.load;dz++)for(let dx=-WORLD.load;dx<=WORLD.load;dx++)makeChunk(cx+dx,cz+dz);
+ const vx=x-lastStreamX,vz=z-lastStreamZ; if(Math.hypot(vx,vz)>.002){streamDX=vx;streamDZ=vz;const l=Math.hypot(streamDX,streamDZ);streamDX/=l;streamDZ/=l;} lastStreamX=x;lastStreamZ=z;
+ if(cx!==streamCX||cz!==streamCZ){
+  streamCX=cx;streamCZ=cz;
+  for(let dz=-WORLD.load;dz<=WORLD.load;dz++)for(let dx=-WORLD.load;dx<=WORLD.load;dx++){
+   const tx=cx+dx,tz=cz+dz,key=tx+","+tz;
+   if(!chunks.has(key)&&!queuedChunks.has(key)){chunkQueue.push({x:tx,z:tz,key});queuedChunks.add(key);}
+  }
+  chunkQueue.sort((a,b)=>{
+   const score=q=>{const dx=q.x-cx,dz=q.z-cz,dist=Math.hypot(dx,dz);return dist-(dx*streamDX+dz*streamDZ)*.7;};
+   return score(a)-score(b);
+  });
+  for(let i=chunkQueue.length-1;i>=0;i--){const q=chunkQueue[i];if(Math.abs(q.x-cx)>WORLD.unload||Math.abs(q.z-cz)>WORLD.unload){queuedChunks.delete(q.key);chunkQueue.splice(i,1);}}
+ }
+ // Build at most one chunk per frame to avoid large synchronous loading spikes.
+ const next=chunkQueue.shift(); if(next){queuedChunks.delete(next.key);makeChunk(next.x,next.z);}
  for(const [key,g] of chunks){const [x0,z0]=key.split(",").map(Number);if(Math.abs(x0-cx)>WORLD.unload||Math.abs(z0-cz)>WORLD.unload){chunkRoot.remove(g);g.traverse(o=>{if(o.isMesh||o.isInstancedMesh)o.geometry.dispose();});chunks.delete(key);}}
 }
 updateWorldStreaming(0,0);
@@ -189,7 +208,7 @@ function createDeer(index) {
 }
 for (let i = 0; i < 5; i++) deer.push(createDeer(i));
 
-const state = { running: false, seconds: 600, ammo: 8, reserve: 32, score: 0, moveX: 0, moveY: 0, keys: {}, yaw: 0 };
+const state = { running: false, seconds: 600, ammo: 8, reserve: 32, score: 0, moveX: 0, moveY: 0, keys: {}, yaw: 0, pitch: 0, aiming: false, crouched: false, prone: false, jumping: false, jumpV: 0, weapon: 0, reloading: false };
 const $ = id => document.getElementById(id);
 const message = text => { $('message').textContent = text; };
 $('start').addEventListener('click', () => {
@@ -223,6 +242,13 @@ function shoot() {
   updateHud();
 }
 $('fire').addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation(); shoot(); });
+function bindHold(id,down,up=()=>{}){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();down();});['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,e=>{e.preventDefault();up();}));}
+bindHold('aim',()=>{state.aiming=true;},()=>{state.aiming=false;});
+$('reload').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state.reloading||state.ammo===8||state.reserve===0)return;state.reloading=true;message('Reloading...');setTimeout(()=>{const need=8-state.ammo,take=Math.min(need,state.reserve);state.ammo+=take;state.reserve-=take;state.reloading=false;updateHud();message('Magazine ready.');},950);});
+$('crouch').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();state.crouched=!state.crouched;state.prone=false;$('crouch').classList.toggle('active',state.crouched);$('prone').classList.remove('active');});
+$('prone').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();state.prone=!state.prone;state.crouched=false;$('prone').classList.toggle('active',state.prone);$('crouch').classList.remove('active');});
+$('jump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(!state.jumping&&!state.prone){state.jumping=true;state.jumpV=4.2;}});
+$('switch').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();state.weapon=(state.weapon+1)%2;message(state.weapon===0?'Rifle selected.':'Bow selected (prototype handling).');});
 
 const zone = $('stick-zone'), knob = $('stick-knob');
 let stickPointer = null;
@@ -239,16 +265,16 @@ zone.addEventListener('pointermove', event => { if (event.pointerId === stickPoi
 function releaseStick() { stickPointer = null; state.moveX = 0; state.moveY = 0; knob.style.transform = 'translate(0, 0)'; }
 zone.addEventListener('pointerup', releaseStick); zone.addEventListener('pointercancel', releaseStick);
 
-let lookPointer = null, lastLookX = 0;
+let lookPointer = null, lastLookX = 0, lastLookY = 0;
 root.addEventListener('pointerdown', event => {
   if (event.target.closest('#fire, #stick-zone, #start-screen, #end-screen')) return;
   if (event.clientX < innerWidth * .42) return;
-  lookPointer = event.pointerId; lastLookX = event.clientX;
+  lookPointer = event.pointerId; lastLookX = event.clientX; lastLookY = event.clientY;
 });
 root.addEventListener('pointermove', event => {
   if (event.pointerId !== lookPointer) return;
-  const dx = event.clientX - lastLookX; lastLookX = event.clientX;
-  state.yaw -= dx * .006;
+  const dx = event.clientX - lastLookX, dy=event.clientY-lastLookY; lastLookX = event.clientX; lastLookY=event.clientY;
+  state.yaw -= dx * .006; state.pitch=THREE.MathUtils.clamp(state.pitch-dy*.003,-.22,.42);
 });
 function releaseLook(event) { if (event.pointerId === lookPointer) lookPointer = null; }
 root.addEventListener('pointerup', releaseLook); root.addEventListener('pointercancel', releaseLook);
@@ -280,8 +306,9 @@ function animate(now) {
     const worldZ = -mx * sin - forwardInput * cos;
     const len = Math.max(1, Math.hypot(worldX, worldZ));
     const moving = Math.abs(mx) + Math.abs(forwardInput) > .1;
-    player.position.x += worldX / len * 4.2 * dt;
-    player.position.z += worldZ / len * 4.2 * dt;
+    const speed=state.prone?1.15:(state.crouched?2.1:(state.aiming?2.8:4.2));
+    player.position.x += worldX / len * speed * dt;
+    player.position.z += worldZ / len * speed * dt;
     player.position.x = THREE.MathUtils.clamp(player.position.x, -WORLD.boundary, WORLD.boundary);
     player.position.z = THREE.MathUtils.clamp(player.position.z, -WORLD.boundary, WORLD.boundary);
     if (moving) {
@@ -289,7 +316,7 @@ function animate(now) {
       const gait = Math.sin(now * .012) * Math.min(1, Math.hypot(mx, forwardInput));
       legPivots[0].rotation.x = gait * .55; legPivots[1].rotation.x = -gait * .55;
       armPivots[0].rotation.x = -gait * .22; armPivots[1].rotation.x = gait * .22;
-      player.position.y = Math.abs(gait) * .025;
+      player.position.y = Math.abs(gait) * .025 + (state.jumping?0:0);
     } else {
       legPivots.forEach(p => p.rotation.x = THREE.MathUtils.damp(p.rotation.x, 0, 8, dt));
       armPivots.forEach(p => p.rotation.x = THREE.MathUtils.damp(p.rotation.x, 0, 8, dt));
@@ -326,8 +353,11 @@ function animate(now) {
       animal.head.rotation.x = animal.fleeing > 0 ? -.12 : Math.sin(now * .0015 + animal.phase) * .035;
     }
     updateWorldStreaming(player.position.x,player.position.z);
-    camera.position.set(player.position.x + Math.sin(state.yaw) * 8.2, player.position.y + 5.2, player.position.z + Math.cos(state.yaw) * 8.2);
-    camera.lookAt(player.position.x - Math.sin(state.yaw) * 2.5, player.position.y + .9, player.position.z - Math.cos(state.yaw) * 2.5);
+    if(state.jumping){player.position.y+=state.jumpV*dt;state.jumpV-=10*dt;if(player.position.y<=0){player.position.y=0;state.jumping=false;}}
+    const stanceY=state.prone?1.2:(state.crouched?3.5:5.2), cameraBack=state.aiming?5.2:8.2;
+    const targetFov=state.aiming?48:62;camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,10,dt);camera.updateProjectionMatrix();
+    camera.position.set(player.position.x + Math.sin(state.yaw) * cameraBack, player.position.y + stanceY, player.position.z + Math.cos(state.yaw) * cameraBack);
+    camera.lookAt(player.position.x - Math.sin(state.yaw) * 2.5, player.position.y + (state.prone?.55:(state.crouched?.7:.9)) + state.pitch*8, player.position.z - Math.cos(state.yaw) * 2.5);
     const mins = Math.floor(state.seconds / 60), secs = Math.floor(state.seconds % 60);
     $('time').textContent = `${mins}:${String(secs).padStart(2, '0')}`;
   }
