@@ -13,6 +13,7 @@ namespace HuntWildGrounds.Editor
     /// Creates a deterministic technical scene so a fresh checkout has a buildable entry scene.
     /// Placeholder primitives are intentional and must not be mistaken for final realistic assets.
     /// </summary>
+    [InitializeOnLoad]
     public sealed class GenerateSmokeTestScene : IPreprocessBuildWithReport
     {
         public int callbackOrder => -1000;
@@ -34,8 +35,7 @@ namespace HuntWildGrounds.Editor
             Directory.CreateDirectory("Assets/Scenes");
             if (File.Exists(ScenePath))
             {
-                if (EditorBuildSettings.scenes.Length == 0)
-                    EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+                EnsureSceneIsInBuildSettings();
                 return;
             }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -102,10 +102,26 @@ namespace HuntWildGrounds.Editor
             bootstrap.AddComponent<HuntWildGrounds.HuntBootstrap>();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            EnsureSceneIsInBuildSettings();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("HUNT: Wild Grounds smoke-test scene generated. Replace TEMP objects with licensed production assets.");
+        }
+
+        private static void EnsureSceneIsInBuildSettings()
+        {
+            var scenes = EditorBuildSettings.scenes;
+            foreach (var entry in scenes)
+            {
+                if (entry.path == ScenePath && entry.enabled)
+                    return;
+            }
+
+            var updated = new EditorBuildSettingsScene[scenes.Length + 1];
+            for (int i = 0; i < scenes.Length; i++)
+                updated[i] = scenes[i];
+            updated[scenes.Length] = new EditorBuildSettingsScene(ScenePath, true);
+            EditorBuildSettings.scenes = updated;
         }
 
         private static Material MakeMaterial(Color color)
