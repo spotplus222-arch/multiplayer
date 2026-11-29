@@ -9,8 +9,6 @@ PlayerSettings:
   productName: HUNT: WILD GROUNDS
   defaultScreenOrientation: 3
   usePlayerLog: 1
-  AndroidMinSdkVersion:  AndroidApiLevelAuto
-  AndroidTargetSdkVersion: 0
   bundleVersion: 0.1.0
   AndroidBundleVersionCode: 1
   scriptingBackend: 1
