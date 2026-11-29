@@ -18,6 +18,11 @@ namespace HuntWildGrounds.Editor
         public int callbackOrder => -1000;
         private const string ScenePath = "Assets/Scenes/HuntSmokeTest.unity";
 
+        static GenerateSmokeTestScene()
+        {
+            EditorApplication.delayCall += EnsureScene;
+        }
+
         public void OnPreprocessBuild(BuildReport report)
         {
             EnsureScene();
@@ -27,6 +32,12 @@ namespace HuntWildGrounds.Editor
         public static void EnsureScene()
         {
             Directory.CreateDirectory("Assets/Scenes");
+            if (File.Exists(ScenePath))
+            {
+                if (EditorBuildSettings.scenes.Length == 0)
+                    EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+                return;
+            }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
