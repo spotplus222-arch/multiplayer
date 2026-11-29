@@ -33,6 +33,15 @@ jobs:
         run: npm run build
       - name: Generate Android project
         run: npx cap add android
+      - name: Set Android app to landscape
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          s = s.replace("<activity", '<activity android:screenOrientation="landscape"', 1)
+          p.write_text(s)
+          PY
       - name: Sync bundled game into Android project
         run: npx cap sync android
       - name: Build debug APK
