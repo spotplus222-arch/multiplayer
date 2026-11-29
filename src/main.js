@@ -4,8 +4,8 @@ import './style.css';
 const root = document.querySelector('#game-root');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9aab91);
-scene.fog = new THREE.Fog(0x9aab91, 18, 78);
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 150);
+scene.fog = new THREE.Fog(0x9aab91, 35, 125);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -20,67 +20,60 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 scene.add(sun);
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: 0x536347, roughness: 1 }));
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x493c2c, roughness: 1 });
-const leafMats = [0x314a35, 0x40583b, 0x536743].map(color => new THREE.MeshStandardMaterial({ color, roughness: 1 }));
-for (let i = 0; i < 95; i++) {
-  const x = (Math.random() - .5) * 92, z = (Math.random() - .5) * 92;
-  if (Math.abs(x) < 5 && Math.abs(z) < 7) continue;
-  const h = 2.8 + Math.random() * 3.5;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16, .28, h * .55, 7), trunkMat);
-  trunk.position.set(x, h * .275, z); trunk.castShadow = true;
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15 + Math.random() * .65, h, 8), leafMats[i % leafMats.length]);
-  crown.position.set(x, h * .75, z); crown.castShadow = true; scene.add(trunk, crown);
-}
 
-// Small ground details add depth without expensive high-poly scenery.
-const rockMat = new THREE.MeshStandardMaterial({ color: 0x666b58, roughness: 1 });
-const grassMat = new THREE.MeshStandardMaterial({ color: 0x78845a, roughness: 1, side: THREE.DoubleSide });
-for (let i = 0; i < 65; i++) {
-  const x = (Math.random() - .5) * 88, z = (Math.random() - .5) * 88;
-  if (Math.abs(x) < 4 && Math.abs(z) < 6) continue;
-  if (i % 3 === 0) {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.25 + Math.random() * .38, 0), rockMat);
-    rock.position.set(x, .18, z); rock.scale.y = .55; rock.castShadow = true; scene.add(rock);
-  } else {
-    const tuft = new THREE.Group();
-    for (let j = 0; j < 3; j++) {
-      const blade = new THREE.Mesh(new THREE.ConeGeometry(.055, .48 + Math.random() * .25, 4), grassMat);
-      blade.position.set((j - 1) * .12, .22, (Math.random() - .5) * .16);
-      blade.rotation.z = (Math.random() - .5) * .35; tuft.add(blade);
-    }
-    tuft.position.set(x, 0, z); scene.add(tuft);
-  }
+/* Build 006: deterministic 32m world chunks with instanced scenery. */
+const WORLD={size:32,load:2,unload:3,boundary:112}, chunks=new Map();
+const chunkRoot=new THREE.Group(); scene.add(chunkRoot);
+const trunkMat=new THREE.MeshStandardMaterial({color:0x493c2c,roughness:1});
+const leafMat=new THREE.MeshStandardMaterial({color:0x40583b,roughness:1});
+const bushMat=new THREE.MeshStandardMaterial({color:0x3b5032,roughness:1});
+const rockMat=new THREE.MeshStandardMaterial({color:0x666b58,roughness:1});
+const grassMat=new THREE.MeshStandardMaterial({color:0x78845a,roughness:1});
+const logMat=new THREE.MeshStandardMaterial({color:0x59432f,roughness:1});
+const pathMat=new THREE.MeshStandardMaterial({color:0x74634a,roughness:1});
+const rand=(x,z,n)=>{let v=Math.imul(x+n*31,374761393)^Math.imul(z-n*17,668265263);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967295;};
+function makeChunk(cx,cz){
+ const key=cx+","+cz;if(chunks.has(key))return;
+ const g=new THREE.Group();g.position.set(cx*WORLD.size,0,cz*WORLD.size);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(32,32),new THREE.MeshStandardMaterial({color:0x536347,roughness:1}));
+ floor.rotation.x=-Math.PI/2;floor.position.y=-.025;floor.receiveShadow=true;g.add(floor);
+ const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.28,3,7),trunkMat,20);
+ const crown=new THREE.InstancedMesh(new THREE.ConeGeometry(1.5,5.2,8),leafMat,20);
+ const bush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.34,0),bushMat,42);
+ const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.38,0),rockMat,9);
+ const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.055,.62,4),grassMat,70);
+ const logs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.12,.17,1.8,7),logMat,2);
+ const d=new THREE.Object3D();let nt=0,nb=0,nr=0,ng=0,nl=0;
+ for(let i=0;i<20;i++){
+  const x=rand(cx*37+i,cz,1)*30-15,z=rand(cx,cz*41+i,2)*30-15;
+  const wx=cx*32+x,wz=cz*32+z;
+  if(Math.abs(wx-Math.sin(wz*.035)*9)<5.3||(Math.abs(wx)<5&&Math.abs(wz)<7))continue;
+  const h=3.2+rand(i+cx,cz-i,3)*2.8;
+  d.position.set(x,h*.275,z);d.scale.set(1,h/3,1);d.rotation.set(0,0,0);d.updateMatrix();trunk.setMatrixAt(nt,d.matrix);
+  d.position.set(x,h*.75,z);d.scale.setScalar(.9+rand(i,cx,4)*.35);d.updateMatrix();crown.setMatrixAt(nt,d.matrix);nt++;
+ }
+ for(let i=0;i<42;i++){
+  const x=rand(i+cx*43,cz,5)*31-15.5,z=rand(i+cz*47,cx,6)*31-15.5;
+  if(Math.abs(cx*32+x-Math.sin((cz*32+z)*.035)*9)<4.2)continue;
+  d.position.set(x,.3,z);d.scale.set(.7+rand(i,cx,7),.7+rand(cz,i,8),.7+rand(i,cz,9));d.rotation.set(0,rand(i,cx,10)*6.28,0);d.updateMatrix();bush.setMatrixAt(nb++,d.matrix);
+ }
+ for(let i=0;i<9;i++){d.position.set(rand(i+cx*31,cz,11)*30-15,.16,rand(i+cz*37,cx,12)*30-15);d.scale.set(.7+rand(i,cz,13),.45,.7+rand(cx,i,14));d.rotation.set(0,rand(i,cx,15)*6.28,0);d.updateMatrix();rock.setMatrixAt(nr++,d.matrix);}
+ for(let i=0;i<70;i++){d.position.set(rand(i+cx*17,cz,16)*31-15.5,.25,rand(i+cz*19,cx,17)*31-15.5);d.rotation.set(0,rand(i,cx,18)*6.28,(rand(i,cz,19)-.5)*.3);d.scale.setScalar(.6+rand(i,cz,20)*.8);d.updateMatrix();grass.setMatrixAt(ng++,d.matrix);}
+ for(let i=0;i<2;i++){d.position.set(rand(i+cx*13,cz,21)*30-15,.18,rand(i+cz*11,cx,22)*30-15);d.rotation.set(0,rand(i,cx,23)*6.28,Math.PI/2);d.updateMatrix();logs.setMatrixAt(nl++,d.matrix);}
+ for(const [m,n] of [[trunk,nt],[crown,nt],[bush,nb],[rock,nr],[grass,ng],[logs,nl]]){m.count=n;m.instanceMatrix.needsUpdate=true;m.castShadow=false;m.receiveShadow=false;g.add(m);}
+ // Local segment of a gently winding dirt road.
+ const verts=[],idx=[],z0=cz*32;
+ for(let k=0;k<=8;k++){const z=z0+k*4,x=Math.sin(z*.035)*9;verts.push(x-2.6-cx*32,.012,k*4,x+2.6-cx*32,.012,k*4);}
+ for(let k=0;k<8;k++){const q=k*2;idx.push(q,q+2,q+1,q+1,q+2,q+3);}
+ const roadGeo=new THREE.BufferGeometry();roadGeo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));roadGeo.setIndex(idx);roadGeo.computeVertexNormals();g.add(new THREE.Mesh(roadGeo,pathMat));
+ chunkRoot.add(g);chunks.set(key,g);
 }
-
-// Build 005: richer forest floor, undergrowth, fallen timber and a readable woodland trail.
-const undergrowthMats = [0x293e2c, 0x3b5032, 0x52613a].map(color => new THREE.MeshStandardMaterial({ color, roughness: 1 }));
-const barkLight = new THREE.MeshStandardMaterial({ color: 0x59432f, roughness: 1 });
-const pathMat = new THREE.MeshStandardMaterial({ color: 0x74634a, roughness: 1 });
-const path = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 100), pathMat);
-path.rotation.x = -Math.PI / 2; path.position.set(0, .012, -5); path.receiveShadow = true; scene.add(path);
-for (let i = 0; i < 110; i++) {
-  const x = (Math.random() - .5) * 86, z = (Math.random() - .5) * 86;
-  if (Math.abs(x) < 4.2 && Math.abs(z) < 9) continue;
-  const bush = new THREE.Group();
-  const count = 3 + Math.floor(Math.random() * 4);
-  for (let j = 0; j < count; j++) {
-    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(.22 + Math.random() * .25, 0), undergrowthMats[(i + j) % undergrowthMats.length]);
-    leaf.position.set((Math.random() - .5) * .65, .22 + Math.random() * .38, (Math.random() - .5) * .65);
-    leaf.scale.y = .7 + Math.random() * .7;
-    leaf.castShadow = true; bush.add(leaf);
-  }
-  bush.position.set(x, 0, z); scene.add(bush);
+function updateWorldStreaming(x,z){
+ const cx=Math.floor(x/32),cz=Math.floor(z/32);
+ for(let dz=-WORLD.load;dz<=WORLD.load;dz++)for(let dx=-WORLD.load;dx<=WORLD.load;dx++)makeChunk(cx+dx,cz+dz);
+ for(const [key,g] of chunks){const [x0,z0]=key.split(",").map(Number);if(Math.abs(x0-cx)>WORLD.unload||Math.abs(z0-cz)>WORLD.unload){chunkRoot.remove(g);g.traverse(o=>{if(o.isMesh||o.isInstancedMesh)o.geometry.dispose();});chunks.delete(key);}}
 }
-for (let i = 0; i < 18; i++) {
-  const log = new THREE.Mesh(new THREE.CylinderGeometry(.12, .17, 1.4 + Math.random() * 1.8, 7), barkLight);
-  log.rotation.z = Math.PI / 2 + (Math.random() - .5) * .22;
-  log.rotation.y = Math.random() * Math.PI;
-  log.position.set((Math.random() - .5) * 78, .18, (Math.random() - .5) * 78);
-  if (Math.abs(log.position.x) < 5 && Math.abs(log.position.z) < 8) continue;
-  log.castShadow = true; log.receiveShadow = true; scene.add(log);
-}
+updateWorldStreaming(0,0);
 
 const mat = (color, roughness = .85, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const hunterMats = {
@@ -289,8 +282,8 @@ function animate(now) {
     const moving = Math.abs(mx) + Math.abs(forwardInput) > .1;
     player.position.x += worldX / len * 4.2 * dt;
     player.position.z += worldZ / len * 4.2 * dt;
-    player.position.x = THREE.MathUtils.clamp(player.position.x, -42, 42);
-    player.position.z = THREE.MathUtils.clamp(player.position.z, -42, 42);
+    player.position.x = THREE.MathUtils.clamp(player.position.x, -WORLD.boundary, WORLD.boundary);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, -WORLD.boundary, WORLD.boundary);
     if (moving) {
       player.rotation.y = Math.atan2(-worldX, -worldZ);
       const gait = Math.sin(now * .012) * Math.min(1, Math.hypot(mx, forwardInput));
@@ -320,8 +313,8 @@ function animate(now) {
       }
       animal.mesh.position.x += Math.sin(animal.direction) * animal.speed * dt;
       animal.mesh.position.z += Math.cos(animal.direction) * animal.speed * dt;
-      animal.mesh.position.x = THREE.MathUtils.clamp(animal.mesh.position.x, -48, 48);
-      animal.mesh.position.z = THREE.MathUtils.clamp(animal.mesh.position.z, -48, 48);
+      animal.mesh.position.x = THREE.MathUtils.clamp(animal.mesh.position.x, -WORLD.boundary, WORLD.boundary);
+      animal.mesh.position.z = THREE.MathUtils.clamp(animal.mesh.position.z, -WORLD.boundary, WORLD.boundary);
       animal.mesh.rotation.y = animal.direction + Math.PI;
       animal.phase += dt * (animal.fleeing > 0 ? 13 : 4);
       const stride = Math.sin(animal.phase) * (animal.fleeing > 0 ? .75 : .18);
@@ -332,6 +325,7 @@ function animate(now) {
       });
       animal.head.rotation.x = animal.fleeing > 0 ? -.12 : Math.sin(now * .0015 + animal.phase) * .035;
     }
+    updateWorldStreaming(player.position.x,player.position.z);
     camera.position.set(player.position.x + Math.sin(state.yaw) * 8.2, player.position.y + 5.2, player.position.z + Math.cos(state.yaw) * 8.2);
     camera.lookAt(player.position.x - Math.sin(state.yaw) * 2.5, player.position.y + .9, player.position.z - Math.cos(state.yaw) * 2.5);
     const mins = Math.floor(state.seconds / 60), secs = Math.floor(state.seconds % 60);
