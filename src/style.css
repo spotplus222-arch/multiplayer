@@ -17,10 +17,17 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .stats strong { font: 17px monospace; }
 #message { margin-top: 6px; color: #d0d1b6; font: 11px monospace; letter-spacing: .04em; }
 #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: #e9e5cf; opacity: .8; font: 26px monospace; pointer-events: none; }
-#controls { position: absolute; z-index: 3; inset: auto 0 max(14px, env(safe-area-inset-bottom)) 0; display: flex; align-items: end; justify-content: space-between; padding: 0 25px; pointer-events: none; }
+#controls { position:absolute; z-index:3; inset:auto 0 max(12px,env(safe-area-inset-bottom)) 0; display:flex; align-items:end; justify-content:space-between; padding:0 max(22px,env(safe-area-inset-left)) 0 max(22px,env(safe-area-inset-right)); pointer-events:none; }
+.left-controls,.right-controls,.top-actions,.bottom-actions { display:flex; align-items:center; gap:10px; pointer-events:none; }
+.left-controls { gap:14px; } .right-controls { flex-direction:column; align-items:flex-end; gap:9px; }
+.top-actions,.bottom-actions { justify-content:flex-end; }
 #stick-zone { width: 112px; height: 112px; flex: 0 0 112px; border: 1px solid #d6d9b65c; border-radius: 50%; background: #18251c88; position: relative; display: grid; place-items: center; color: #d1d7bd99; font: 9px monospace; letter-spacing: .15em; pointer-events: auto; touch-action: none; }
 #stick-knob { width: 46px; height: 46px; position: absolute; border-radius: 50%; background: #b3c18b88; border: 1px solid #d8e0b7; }
-#fire { width: 78px; height: 78px; border-radius: 50%; border: 1px solid #e3a26b; color: #fff0dc; background: #783f2bd9; font: bold 13px monospace; letter-spacing: .1em; pointer-events: auto; touch-action: none; }
+#fire { width:76px; height:76px; border-radius:50%; border:2px solid #f0bd83; color:#fff5e6; background:radial-gradient(circle at 35% 28%,#bd7850,#713d2c 72%); font:bold 13px monospace; letter-spacing:.1em; pointer-events:auto; touch-action:none; box-shadow:0 3px 14px #0008; }
+.utility { min-width:54px; min-height:42px; padding:7px 9px; border:1px solid #d5d8bd88; border-radius:12px; color:#f2f0df; background:#17231dcc; font: bold 9px monospace; letter-spacing:.06em; pointer-events:auto; touch-action:none; box-shadow:0 2px 9px #0007; }
+.utility.active { background:#9aa96cdd; color:#10180f; border-color:#e2e8c0; }
+#jump { min-width:58px; min-height:48px; border-radius:50%; }
+#crosshair { text-shadow:0 1px 4px #000; }
 #start-screen, #end-screen { position: absolute; z-index: 5; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 7vw 10vw; background: linear-gradient(90deg, #0b130ff5, #0b130fc9 58%, #0b130f55); }
 #start-screen h1 { font-size: clamp(38px, 8vw, 76px); line-height: .9; letter-spacing: -.045em; margin: 12px 0; }
 #start-screen h1 span { color: var(--moss); }
@@ -30,8 +37,14 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #start-screen small { margin-top: 14px; color: #9da694; font: 10px monospace; }
 .hidden { display: none !important; }
 @media (orientation: landscape) {
-  #hud { padding: 8px 18px; }
-  #controls { padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(30px, env(safe-area-inset-right)); }
-  #stick-zone { width: 100px; height: 100px; flex-basis: 100px; }
-  #fire { width: 72px; height: 72px; }
+  #hud { padding:7px 16px; } .brand {font-size:16px;} .stats {gap:18px;margin-top:5px;} .stats strong {font-size:15px;} #message {font-size:10px;margin-top:3px;}
+  #controls { padding-left:max(24px,env(safe-area-inset-left)); padding-right:max(24px,env(safe-area-inset-right)); }
+  #stick-zone { width:102px;height:102px;flex-basis:102px; }
+  #fire { width:70px;height:70px; }
+  .utility { min-width:50px;min-height:38px;font-size:8px;padding:6px; }
+  .left-controls {gap:10px;} .right-controls {gap:7px;} .top-actions,.bottom-actions {gap:7px;}
+}
+@media (max-height:420px) {
+  #stick-zone {width:86px;height:86px;flex-basis:86px;} #stick-knob {width:38px;height:38px;}
+  #fire {width:62px;height:62px;} .utility {min-height:34px;min-width:46px;font-size:7px;}
 }
