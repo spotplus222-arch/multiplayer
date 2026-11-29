@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#101a15" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>HUNT: WILD GROUNDS</title>
+  </head>
+  <body>
+    <div id="game-root">
+      <div id="hud">
+        <div class="brand">HUNT <span>WILD GROUNDS</span></div>
+        <div class="stats">
+          <div><small>TIME</small><strong id="time">10:00</strong></div>
+          <div><small>AMMO</small><strong id="ammo">08 / 32</strong></div>
+          <div><small>TRACKED</small><strong id="score">00</strong></div>
+        </div>
+        <div id="message">Find the tracks. Watch the tree line.</div>
+      </div>
+      <div id="crosshair">+</div>
+      <div id="controls">
+        <div id="stick-zone"><div id="stick-knob"></div><span>MOVE</span></div>
+        <button id="fire" aria-label="Fire">FIRE</button>
+      </div>
+      <div id="start-screen">
+        <div class="eyebrow">FIELD TEST • BUILD 001</div>
+        <h1>HUNT:<br /><span>WILD GROUNDS</span></h1>
+        <p>A quiet forest. Moving wildlife. One hunter.</p>
+        <button id="start">ENTER THE WILD</button>
+        <small>Prototype • Offline single-player</small>
+      </div>
+      <div id="end-screen" class="hidden">
+        <h2>FIELD REPORT</h2>
+        <p id="report">Time expired.</p>
+        <button id="again">HUNT AGAIN</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
