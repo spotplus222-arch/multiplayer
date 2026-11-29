@@ -21,7 +21,9 @@ namespace HuntWildGrounds.Editor
 
         static GenerateSmokeTestScene()
         {
-            EditorApplication.delayCall += EnsureScene;
+            // Cloud Build can invoke BuildPlayer before the first editor delayCall.
+            // Generate/register the scene synchronously during editor domain initialization.
+            EnsureScene();
         }
 
         public void OnPreprocessBuild(BuildReport report)
