@@ -54,6 +54,34 @@ for (let i = 0; i < 65; i++) {
   }
 }
 
+// Build 005: richer forest floor, undergrowth, fallen timber and a readable woodland trail.
+const undergrowthMats = [0x293e2c, 0x3b5032, 0x52613a].map(color => new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+const barkLight = new THREE.MeshStandardMaterial({ color: 0x59432f, roughness: 1 });
+const pathMat = new THREE.MeshStandardMaterial({ color: 0x74634a, roughness: 1 });
+const path = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 100), pathMat);
+path.rotation.x = -Math.PI / 2; path.position.set(0, .012, -5); path.receiveShadow = true; scene.add(path);
+for (let i = 0; i < 110; i++) {
+  const x = (Math.random() - .5) * 86, z = (Math.random() - .5) * 86;
+  if (Math.abs(x) < 4.2 && Math.abs(z) < 9) continue;
+  const bush = new THREE.Group();
+  const count = 3 + Math.floor(Math.random() * 4);
+  for (let j = 0; j < count; j++) {
+    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(.22 + Math.random() * .25, 0), undergrowthMats[(i + j) % undergrowthMats.length]);
+    leaf.position.set((Math.random() - .5) * .65, .22 + Math.random() * .38, (Math.random() - .5) * .65);
+    leaf.scale.y = .7 + Math.random() * .7;
+    leaf.castShadow = true; bush.add(leaf);
+  }
+  bush.position.set(x, 0, z); scene.add(bush);
+}
+for (let i = 0; i < 18; i++) {
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(.12, .17, 1.4 + Math.random() * 1.8, 7), barkLight);
+  log.rotation.z = Math.PI / 2 + (Math.random() - .5) * .22;
+  log.rotation.y = Math.random() * Math.PI;
+  log.position.set((Math.random() - .5) * 78, .18, (Math.random() - .5) * 78);
+  if (Math.abs(log.position.x) < 5 && Math.abs(log.position.z) < 8) continue;
+  log.castShadow = true; log.receiveShadow = true; scene.add(log);
+}
+
 const mat = (color, roughness = .85, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const hunterMats = {
   jacket: mat(0x4d5b3e), vest: mat(0x343d2b), pants: mat(0x343a30),
