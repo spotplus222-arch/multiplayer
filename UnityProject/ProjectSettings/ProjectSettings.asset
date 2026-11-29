@@ -5,8 +5,8 @@ PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 27
   productGUID: 00000000000000000000000000000000
-  companyName: HUNT Wild Grounds
-  productName: HUNT: WILD GROUNDS
+  companyName: "HUNT Wild Grounds"
+  productName: "HUNT: WILD GROUNDS"
   defaultScreenOrientation: 3
   usePlayerLog: 1
   bundleVersion: 0.1.0
