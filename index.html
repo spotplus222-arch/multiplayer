@@ -21,11 +21,25 @@
       </div>
       <div id="crosshair">+</div>
       <div id="controls">
-        <div id="stick-zone"><div id="stick-knob"></div><span>MOVE</span></div>
-        <button id="fire" aria-label="Fire">FIRE</button>
+        <div class="left-controls">
+          <div id="stick-zone" aria-label="Movement joystick"><div id="stick-knob"></div><span>MOVE</span></div>
+          <button id="jump" class="utility" aria-label="Jump">JUMP</button>
+        </div>
+        <div class="right-controls">
+          <div class="top-actions">
+            <button id="switch" class="utility" aria-label="Switch weapon">SWAP</button>
+            <button id="reload" class="utility" aria-label="Reload">RELOAD</button>
+            <button id="aim" class="utility" aria-label="Aim down sights">AIM</button>
+          </div>
+          <div class="bottom-actions">
+            <button id="prone" class="utility" aria-label="Prone">PRONE</button>
+            <button id="crouch" class="utility" aria-label="Crouch">CROUCH</button>
+            <button id="fire" aria-label="Fire">FIRE</button>
+          </div>
+        </div>
       </div>
       <div id="start-screen">
-        <div class="eyebrow">FIELD TEST • BUILD 004</div>
+        <div class="eyebrow">FIELD TEST • BUILD 007</div>
         <h1>HUNT:<br /><span>WILD GROUNDS</span></h1>
         <p>Track the wild. Stay low. Hunt with care.</p>
         <button id="start">ENTER THE WILD</button>
